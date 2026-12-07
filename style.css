@@ -1,0 +1,454 @@
+/* v4 — вдохновение формой нод редактора n8n, не копией сайта n8n.io.
+   Значения из исходников n8n-io/n8n (master):
+   packages/frontend/@n8n/design-system/src/css/_primitives.scss
+   packages/frontend/@n8n/design-system/src/css/_tokens.scss
+   packages/frontend/@n8n/design-system/src/css/_tokens.legacy.scss
+   packages/frontend/editor-ui/src/app/utils/nodeViewUtils.ts (GRID_SIZE = 16)
+   packages/frontend/editor-ui/.../CanvasBackground.vue
+   packages/frontend/editor-ui/.../CanvasNodeDefault.vue (--radius--lg, trigger 36px)
+   packages/frontend/editor-ui/.../_canvasNodeStyles.scss (accent #FF6D5A)
+   packages/frontend/editor-ui/.../CanvasHandleDot.vue (точка 16px)
+   Шрифт Geist из DS не подключаем: только системный fallback-стек. */
+
+:root {
+  --canvas--color--background: hsl(0, 0%, 96%); /* --color--neutral-125 */
+  --canvas--dot--color: #999999; /* --color--neutral-500, oklch(68.3% 0 89.88) */
+  --grid-size: 16px; /* GRID_SIZE */
+  --node--color--background: #ffffff; /* --color--background--light-3 → --color--neutral-white */
+  --radius--lg: 16px;
+  --radius--sm: 12px;
+  --radius--xs: 8px;
+  --radius--2xl: 20px;
+  --trigger-node--radius: 36px;
+  --handle-size: 16px;
+  --color--primary: #ff6d5a; /* editor _canvasNodeStyles + legacy hsl(7,100%,68%) */
+  --color--primary--hover: hsl(7, 100%, 58%); /* slightly darker than legacy l:68% */
+  --text-color: #171717; /* --color--neutral-950, oklch(20.46% 0 89.88) */
+  --text-color--subtle: #2b2b2b; /* ≥7:1 на #F5F5F5 и на белом */
+  --border-soft: rgba(0, 0, 0, 0.1); /* canvas-node border light: black 10% */
+  --shadow-color: oklch(0% 0 0 / 0.1); /* --color--black-alpha-100 */
+  --shadow--sm: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -2px var(--shadow-color);
+  --shadow--md: 0 10px 15px -3px var(--shadow-color), 0 4px 6px -4px var(--shadow-color);
+  --icon-blue: #3a42e9;
+  --icon-orange: #ff965a;
+  --icon-green: #31c4ab;
+  --icon-teal: #00b7bc;
+  --icon-violet: #9b6dd5;
+  --icon-pink: #ea4b71;
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --node-type-main: #999999;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  color: var(--text-color);
+  line-height: 1.6;
+  background-color: var(--canvas--color--background);
+  /* Точки не на всём фоне: см. body::before (края) и .hero::before (вокруг схемы) */
+}
+
+/* Рамка холста: сетка только по левому и правому краю, к контенту сходит на нет */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--canvas--dot--color) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0,
+    #000 1.25rem,
+    transparent 7.5rem,
+    transparent calc(100% - 7.5rem),
+    #000 calc(100% - 1.25rem),
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 0,
+    #000 1.25rem,
+    transparent 7.5rem,
+    transparent calc(100% - 7.5rem),
+    #000 calc(100% - 1.25rem),
+    #000 100%
+  );
+}
+
+.site-header,
+main,
+.site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+img, svg { max-width: 100%; display: block; }
+a { color: #a8382c; text-decoration-thickness: 1px; text-underline-offset: 0.18em; } /* 5.9:1 on canvas #f5f5f5; #FF6D5A was 2.54:1 */
+a:hover { color: #8e2e24; }
+
+.skip-link {
+  position: absolute; left: 1rem; top: -4rem; z-index: 20;
+  background: var(--color--primary); color: #fff;
+  padding: 0.6rem 1rem; border-radius: var(--radius--xs);
+}
+.skip-link:focus { top: 0.6rem; }
+.wrap { width: min(1120px, calc(100% - 2.5rem)); margin: 0 auto; overflow: visible; }
+
+.site-header {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--canvas--color--background);
+  border-bottom: 1px solid var(--border-soft);
+}
+.header-inner, .footer-inner {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; min-height: 4.25rem;
+}
+.logo {
+  font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em;
+  color: var(--text-color); text-decoration: none;
+}
+.nav { display: flex; align-items: center; gap: 1.15rem; font-size: 0.95rem; }
+.nav a { color: var(--text-color); text-decoration: none; }
+.nav a:hover { color: var(--color--primary); }
+.nav-cta {
+  background: var(--color--primary); color: #fff !important;
+  border-radius: var(--radius--lg); padding: 0.4rem 0.95rem;
+}
+
+.hero {
+  position: relative;
+  padding: 4.5rem 0 3.4rem;
+}
+
+/* Сетка вокруг схемы в правой колонке, к текстовой колонке сходит на нет */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(circle, var(--canvas--dot--color) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 52%, rgba(0,0,0,0.2) 60%, #000 72%);
+  mask-image: linear-gradient(to right, transparent 0%, transparent 52%, rgba(0,0,0,0.2) 60%, #000 72%);
+}
+
+.hero .wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-copy {
+  background-color: var(--canvas--color--background);
+  box-shadow: 0 0 36px 28px var(--canvas--color--background);
+  border-radius: 8px;
+}
+.hero-grid {
+  display: grid; grid-template-columns: 1.12fr 0.88fr;
+  gap: 2.8rem; align-items: center;
+}
+.eyebrow {
+  margin: 0 0 0.8rem;
+  text-transform: uppercase; letter-spacing: 0.12em;
+  font-size: 0.8125rem; font-weight: 700; color: #a8382c;
+}
+h1, h2, h3 { letter-spacing: -0.03em; line-height: 1.15; }
+h1 { margin: 0 0 1rem; font-size: clamp(2.15rem, 5vw, 3.4rem); font-weight: 750; }
+h2 { margin: 0 0 0.85rem; font-size: clamp(1.65rem, 3vw, 2.2rem); }
+h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+.lead, .section-lead {
+  margin: 0 0 1.4rem; font-size: 1.1rem;
+  color: #2b2b2b;
+  max-width: 40rem;
+}
+
+/* Ровная «подложка» под заголовки и абзацы вне карточек, чтобы точки не заходили под буквы */
+.section .wrap > h2,
+.section-lead,
+.about > div:first-child,
+.form-grid > div:first-child {
+  background-color: var(--canvas--color--background);
+  box-shadow: 0 0 24px 18px var(--canvas--color--background);
+  border-radius: 4px;
+}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.7rem; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius--lg);
+  padding: 0.85rem 1.25rem;
+  font: inherit; font-weight: 700;
+  text-decoration: none; border: 1.5px solid transparent; cursor: pointer;
+}
+.btn-primary {
+  background: var(--color--primary); color: #fff;
+  box-shadow: var(--shadow--sm);
+}
+.btn-primary:hover { background: var(--color--primary--hover); color: #fff; }
+.btn-ghost {
+  background: var(--node--color--background);
+  color: var(--text-color);
+  border-color: var(--border-soft);
+  box-shadow: var(--shadow--sm);
+}
+.btn-ghost:hover { color: var(--text-color); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: 0.65; cursor: wait; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 0.6rem; padding: 0; margin: 0; list-style: none; }
+.facts li {
+  background: var(--node--color--background);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius--lg);
+  padding: 0.45rem 0.85rem;
+  font-size: 0.92rem;
+  box-shadow: var(--shadow--sm);
+}
+
+/* Mini workflow in the hero — node shapes, not the n8n logo */
+.hero-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: var(--radius--2xl);
+  background-color: var(--canvas--color--background);
+  /* ослабленная сетка только внутри карточки со схемой */
+  background-image: radial-gradient(circle, rgba(153, 153, 153, 0.22) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  border: 1.5px solid var(--border-soft);
+  box-shadow: var(--shadow--md);
+  padding: 0.45rem 0.45rem 0.35rem;
+}
+.flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 260px;
+  padding: 1.15rem 1.1rem 0.55rem;
+  column-gap: 0.7rem;
+  row-gap: 1.25rem;
+}
+.node-zayavka { grid-column: 1; grid-row: 1 / 3; }
+.node-n8n { grid-column: 2; grid-row: 1 / 3; }
+.node-crm { grid-column: 3; grid-row: 1; }
+.node-telegram { grid-column: 3; grid-row: 2; }
+.hero-canvas .wires {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.hero-canvas .wires path {
+  fill: none;
+  stroke: #585858;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.mini-node {
+  position: relative;
+  width: 150px; height: 64px;
+  display: flex; align-items: center; gap: 0.55rem;
+  padding: 0 0.7rem 0 0.55rem;
+  background: var(--node--color--background);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius--lg);
+  box-shadow: var(--shadow--sm);
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 700;
+  color: #171717;
+  line-height: 1.2;
+}
+.mini-node.node-trigger {
+  border-radius: var(--trigger-node--radius) var(--radius--lg) var(--radius--lg) var(--trigger-node--radius);
+}
+.mini-node .icon-wrap {
+  width: 28px; height: 28px; border-radius: var(--radius--xs);
+  flex: 0 0 28px;
+}
+.icon-coral { background: var(--color--primary); }
+.icon-ink { background: #171717; }
+.icon-blue { background: var(--icon-blue); }
+.icon-teal { background: var(--icon-teal); }
+.panel-caption {
+  display: inline-block;
+  position: relative;
+  z-index: 1;
+  margin: 0.15rem auto 0.75rem;
+  padding: 0.4rem 0.9rem;
+  max-width: calc(100% - 1.25rem);
+  background: #fff;
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius--lg);
+  box-shadow: var(--shadow--sm);
+  text-align: center;
+  color: #171717;
+  font-size: 0.9375rem; /* 15px */
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.section { padding: 3.8rem 0; }
+.section-alt { background: transparent; }
+
+.cards, .tasks {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1.15rem; padding: 0; margin: 0; list-style: none;
+}
+
+.node-card, .about-box, .lead-form {
+  position: relative;
+  background: var(--node--color--background);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius--lg);
+  box-shadow: var(--shadow--sm);
+  padding: 1.3rem 1.25rem 1.35rem;
+}
+.node-card.node-trigger {
+  border-radius: var(--trigger-node--radius) var(--radius--lg) var(--radius--lg) var(--trigger-node--radius);
+}
+.node-card p, .about-box p, .tasks p { margin: 0; color: var(--text-color--subtle); }
+
+.port {
+  position: absolute;
+  top: 50%;
+  width: var(--handle-size);
+  height: var(--handle-size);
+  margin-top: calc(var(--handle-size) / -2);
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid oklch(0.68 0 0);
+  z-index: 2;
+}
+.port-in { left: calc(var(--handle-size) / -2); }
+.port-out { right: calc(var(--handle-size) / -2); }
+
+.icon-wrap {
+  width: 2.5rem; height: 2.5rem;
+  border-radius: var(--radius--sm);
+  display: grid; place-items: center;
+  margin-bottom: 0.85rem;
+  color: var(--icon-blue);
+  background: color-mix(in srgb, var(--icon-blue) 12%, #fff);
+}
+.icon-wrap svg { width: 1.2rem; height: 1.2rem; }
+.cards .node-card:nth-child(2) .icon-wrap,
+.tasks .node-card:nth-child(2) .icon-wrap,
+.tasks .node-card:nth-child(5) .icon-wrap {
+  color: var(--icon-orange);
+  background: color-mix(in srgb, var(--icon-orange) 16%, #fff);
+}
+.cards .node-card:nth-child(3) .icon-wrap,
+.tasks .node-card:nth-child(3) .icon-wrap,
+.tasks .node-card:nth-child(6) .icon-wrap {
+  color: var(--icon-violet);
+  background: color-mix(in srgb, var(--icon-violet) 14%, #fff);
+}
+.tasks .node-card:nth-child(4) .icon-wrap {
+  color: var(--icon-teal);
+  background: color-mix(in srgb, var(--icon-teal) 14%, #fff);
+}
+
+.about { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 2rem; align-items: start; }
+.about p { font-size: 1.05rem; color: #2b2b2b; }
+.about-label {
+  margin: 0 0 0.4rem; text-transform: uppercase;
+  letter-spacing: 0.1em; font-size: 0.74rem;
+  color: var(--color--primary); font-weight: 700;
+}
+.about-box .btn { margin-top: 1.1rem; }
+
+/* Форма на канве, без тяжёлого тёмного блока */
+.section-form { padding-top: 1rem; }
+.form-grid {
+  display: grid; grid-template-columns: 0.85fr 1.15fr;
+  gap: 2rem; align-items: start;
+}
+.field { margin-bottom: 1rem; }
+.field label { display: block; margin-bottom: 0.35rem; font-weight: 650; font-size: 0.92rem; }
+.field input, .field textarea {
+  width: 100%;
+  border: 1.5px solid var(--border-soft);
+  background: #fff;
+  color: var(--text-color);
+  border-radius: var(--radius--sm);
+  padding: 0.8rem 0.9rem;
+  font: inherit;
+}
+.field input:focus, .field textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--color--primary) 55%, #fff);
+  outline-offset: 1px;
+  border-color: var(--color--primary);
+}
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.form-status { min-height: 1.4em; margin: 0.9rem 0 0; font-size: 0.95rem; }
+.form-status.is-success { color: #157562; } /* --node--icon--color--dark-green */
+.form-status.is-error { color: #c62828; }
+.form-status.is-pending { color: var(--text-color--subtle); }
+
+.site-footer {
+  border-top: 1px solid var(--border-soft);
+  padding: 0.4rem 0 0.8rem;
+  color: #2b2b2b;
+  font-size: 0.95rem;
+  font-weight: 500;
+  background: var(--canvas--color--background);
+}
+
+@media (max-width: 880px) {
+  /* На узком экране точки только внутри карточки со схемой, под текстом их нет */
+  body::before,
+  .hero::before {
+    display: none;
+  }
+  .hero-copy,
+  .section .wrap > h2,
+  .section-lead,
+  .about > div:first-child,
+  .form-grid > div:first-child {
+    box-shadow: none;
+  }
+  .hero-grid, .about, .form-grid, .cards, .tasks { grid-template-columns: 1fr; }
+  .hero { padding-top: 2rem; padding-bottom: 2rem; }
+  .hero-grid { gap: 2.2rem; }
+  .hero-actions { flex-direction: column; align-items: stretch; margin-bottom: 1rem; }
+  .hero-actions .btn { width: 100%; }
+  .facts { margin-bottom: 0; }
+  .nav a:not(.nav-cta) { display: none; }
+  .flow {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    min-height: 210px;
+    padding: 0.9rem 0.45rem 0.35rem;
+    row-gap: 0.9rem;
+    column-gap: 0.3rem;
+  }
+  .node-zayavka { grid-column: 1; grid-row: 1 / 3; }
+  .node-n8n { grid-column: 2; grid-row: 1 / 3; }
+  .node-crm { grid-column: 3; grid-row: 1; }
+  .node-telegram { grid-column: 3; grid-row: 2; }
+  .mini-node {
+    width: 100%;
+    max-width: 118px;
+    height: auto;
+    min-height: 58px;
+    font-size: 0.8125rem;
+    padding: 0.4rem 0.4rem 0.4rem 0.35rem;
+  }
+  .mini-node .icon-wrap { width: 22px; height: 22px; flex: 0 0 22px; }
+  .mini-node.node-trigger {
+    border-radius: 22px var(--radius--sm) var(--radius--sm) 22px;
+  }
+  .panel-caption { font-size: 0.875rem; padding: 0.35rem 0.7rem; }
+  .cards, .tasks { padding: 0 0.5rem; } /* room for ports */
+}
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
