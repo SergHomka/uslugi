@@ -27,6 +27,8 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html style.css .nojekyll _site/
+          cp -R fonts img _site/
+          cp sitemap.xml _site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
